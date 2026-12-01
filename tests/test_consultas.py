@@ -13,7 +13,7 @@ import pandas as pd
 import psycopg
 import pytest
 
-from banco import conectar
+from banco import RAIZ, conectar
 from carregar import carregar
 from novatech import report
 from novatech.config import Config
@@ -157,3 +157,56 @@ def test_decis_cobrem_todos_os_clientes_ativos(cur, dados):
     assert df["mrr"].sum() == pytest.approx(ativos["mrr"].sum())
     assert df["acumulado_pct"].iloc[-1] == 100
     assert df["participacao_pct"].is_monotonic_decreasing
+
+
+# ---------- checagens de qualidade ----------
+
+QUALIDADE = RAIZ / "qualidade"
+
+# Para cada checagem, um erro plantado que ela precisa achar. Sem isso, uma
+# checagem quebrada que nunca devolve nada passaria por "dados limpos".
+ERRO_PLANTADO = {
+    "01": "UPDATE opportunities SET amount = amount + 100 "
+          "WHERE opportunity_id = (SELECT MIN(opportunity_id) FROM opportunities)",
+    "02": "DELETE FROM invoices WHERE invoice_id = (SELECT i.invoice_id FROM invoices AS i "
+          "WHERE EXISTS (SELECT 1 FROM invoices j WHERE j.account_id = i.account_id AND j.invoice_date > i.invoice_date) "
+          "AND EXISTS (SELECT 1 FROM invoices k WHERE k.account_id = i.account_id AND k.invoice_date < i.invoice_date) "
+          "ORDER BY i.invoice_id LIMIT 1)",
+    "03": "INSERT INTO reviews SELECT 'REV-PLANTADA', account_id, end_date + 1, 3, 'depois de cancelar' "
+          "FROM subscriptions WHERE status = 'cancelada' ORDER BY subscription_id LIMIT 1",
+    "04": "UPDATE subscriptions SET status = 'ativa', end_date = NULL WHERE subscription_id = ("
+          "SELECT MIN(s.subscription_id) FROM subscriptions AS s WHERE s.status = 'cancelada' AND EXISTS ("
+          "SELECT 1 FROM subscriptions t WHERE t.account_id = s.account_id AND t.subscription_id <> s.subscription_id))",
+    "05": "DELETE FROM opportunity_stage_history WHERE stage = 'Descoberta' AND opportunity_id = ("
+          "SELECT MIN(opportunity_id) FROM opportunities WHERE stage = 'Fechada Ganha')",
+    "06": "UPDATE leads SET status = 'descartado', converted_date = NULL "
+          "WHERE lead_id = (SELECT MIN(source_lead_id) FROM accounts)",
+    "07": "UPDATE contacts SET is_primary = false "
+          "WHERE contact_id = (SELECT MIN(contact_id) FROM contacts WHERE is_primary)",
+    "08": "UPDATE invoices SET amount = amount + 10 WHERE invoice_id = (SELECT MIN(invoice_id) FROM invoices)",
+}
+
+
+def problemas(cur, numero: str) -> list:
+    arquivo = next(QUALIDADE.glob(f"{numero}_*.sql"))
+    cur.execute(arquivo.read_text(encoding="utf-8"))
+    return cur.fetchall()
+
+
+def test_toda_checagem_tem_erro_plantado():
+    assert sorted(p.name[:2] for p in QUALIDADE.glob("*.sql")) == sorted(ERRO_PLANTADO)
+
+
+@pytest.mark.parametrize("numero", sorted(ERRO_PLANTADO))
+def test_dados_passam_na_checagem(cur, numero):
+    assert problemas(cur, numero) == []
+
+
+@pytest.mark.parametrize("numero", sorted(ERRO_PLANTADO))
+def test_checagem_acha_o_erro_plantado(cur, numero):
+    try:
+        cur.execute(ERRO_PLANTADO[numero])
+        assert cur.rowcount == 1, "o erro plantado precisa atingir uma linha"
+        assert len(problemas(cur, numero)) >= 1
+    finally:
+        cur.connection.rollback()
