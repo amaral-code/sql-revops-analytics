@@ -17,6 +17,22 @@
 - **Banco que se defende:** 13 chaves primárias, 16 estrangeiras e 32 regras `CHECK`.
 - **Todas as respostas** estão em [RESPOSTAS.md](RESPOSTAS.md), com o SQL e o resultado.
 
+## Arquitetura
+
+```mermaid
+flowchart LR
+    G["gerador novatech v1.1.0<br/>(projeto 01)"] -->|COPY| N[("esquema novatech<br/>13 tabelas<br/>PK, FK e CHECK")]
+    G -->|COPY| B[("esquema bruto<br/>8.400 leads sujos<br/>e gabarito")]
+    B --> L["view leads_limpos<br/>limpeza medida"]
+    N --> C["27 consultas<br/>de negócio"]
+    N --> Q["8 checagens<br/>de qualidade"]
+    N --> V["views vw_clientes,<br/>vw_oportunidades,<br/>vw_mrr_mensal"]
+    C --> R["RESPOSTAS.md"]
+    V --> T["dashboard no Tableau<br/>(projeto 10)"]
+```
+
+O esquema `novatech` é a fonte confiável: só entra dado que passa pelas restrições. O `bruto` aceita qualquer texto, como um formulário de site, e a limpeza acontece numa view, medida contra o gabarito. As views são o contrato com quem consome os dados, como o dashboard.
+
 ## O que os dados mostram (seed 42)
 
 | Área | Achado | Consulta |

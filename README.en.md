@@ -17,6 +17,22 @@
 - **A database that defends itself:** 13 primary keys, 16 foreign keys and 32 `CHECK` rules.
 - **Every answer** is in [RESPOSTAS.md](RESPOSTAS.md), with the SQL and the result.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    G["novatech generator v1.1.0<br/>(project 01)"] -->|COPY| N[("novatech schema<br/>13 tables<br/>PK, FK and CHECK")]
+    G -->|COPY| B[("bruto schema<br/>8,400 dirty leads<br/>and answer key")]
+    B --> L["leads_limpos view<br/>measured cleaning"]
+    N --> C["27 business<br/>queries"]
+    N --> Q["8 data quality<br/>checks"]
+    N --> V["views vw_clientes,<br/>vw_oportunidades,<br/>vw_mrr_mensal"]
+    C --> R["RESPOSTAS.md"]
+    V --> T["Tableau dashboard<br/>(project 10)"]
+```
+
+The `novatech` schema is the trusted source: only data that passes the constraints gets in. `bruto` accepts any text, like a web form, and cleaning happens in a view measured against the answer key. The views are the contract with downstream consumers, such as the dashboard.
+
 ## What the data shows (seed 42)
 
 | Area | Finding | Query |
