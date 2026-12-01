@@ -210,3 +210,26 @@ def test_checagem_acha_o_erro_plantado(cur, numero):
         assert len(problemas(cur, numero)) >= 1
     finally:
         cur.connection.rollback()
+
+
+# ---------- limpeza dos leads sujos ----------
+
+def test_limpeza_tira_todas_as_duplicatas(cur, dados):
+    cur.execute("SELECT COUNT(*) FROM bruto.leads_limpos WHERE duplicado_de IS NULL")
+    assert cur.fetchone()[0] == len(dados["leads"])
+
+
+def test_limpeza_acerta_o_gabarito(cur):
+    sql = (RAIZ / "limpeza" / "acerto_contra_gabarito.sql").read_text(encoding="utf-8")
+    cur.execute(sql)
+    linhas = cur.fetchall()
+    assert len(linhas) == 6
+    for problema, no_gabarito, marcados, acertos, precisao, recall in linhas:
+        assert no_gabarito > 0, problema
+        assert precisao == 100 and recall == 100, (problema, marcados, acertos)
+
+
+def test_telefones_limpos_tem_um_formato_so(cur):
+    cur.execute("SELECT COUNT(*) FROM bruto.leads_limpos "
+                "WHERE telefone IS NULL OR telefone !~ '^\+55[0-9]{11}$'")
+    assert cur.fetchone()[0] == 0
