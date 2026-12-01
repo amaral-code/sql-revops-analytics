@@ -1288,3 +1288,109 @@ ORDER BY GROUPING(t.category), csat_medio;
 | integracao | 410 | 57,3 | 3,52 | 15,7 | 3,66 | 3,14 |
 | desempenho | 426 | 60,8 | 3,53 | 13,6 | 3,64 | 3,23 |
 | todas | 2.133 | 60,7 | 3,49 | 14,9 | 3,61 | 3,19 |
+
+## 26. Quanto da receita de 12 meses atrás a base de clientes ainda gera hoje?
+
+[`26_nrr_e_grr.sql`](consultas/26_nrr_e_grr.sql)
+
+```sql
+-- Pergunta: quanto da receita de 12 meses atrás a base de clientes ainda gera hoje?
+-- Por que importa: NRR é a métrica que investidor de SaaS olha primeiro.
+-- Acima de 100%, a base cresce sozinha mesmo sem vender para ninguém novo.
+-- Definições: para cada mês, pega os clientes faturados 12 meses antes.
+-- NRR = MRR deles hoje ÷ MRR deles naquela época (expansão soma, churn zera).
+-- GRR = o mesmo, mas cada cliente conta no máximo o que pagava: só mede perda.
+-- Técnica: autojunção do MRR por cliente com deslocamento de 12 meses, LEAST.
+WITH mensal AS (
+    SELECT account_id, date_trunc('month', invoice_date)::date AS mes, SUM(amount) AS mrr
+    FROM invoices
+    GROUP BY 1, 2
+),
+pares AS (
+    SELECT
+        (a.mes + INTERVAL '12 months')::date AS mes,
+        a.mrr                                AS mrr_inicio,
+        COALESCE(b.mrr, 0)                   AS mrr_hoje  -- quem cancelou vira zero
+    FROM mensal AS a
+    LEFT JOIN mensal AS b
+      ON b.account_id = a.account_id
+     AND b.mes = (a.mes + INTERVAL '12 months')::date
+)
+SELECT
+    to_char(mes, 'YYYY-MM')                                          AS mes,
+    COUNT(*)                                                         AS clientes_12m_antes,
+    SUM(mrr_inicio)                                                  AS mrr_12m_antes,
+    SUM(mrr_hoje)                                                    AS mrr_hoje,
+    ROUND(100 * SUM(mrr_hoje) / SUM(mrr_inicio), 1)                  AS nrr_pct,
+    ROUND(100 * SUM(LEAST(mrr_hoje, mrr_inicio)) / SUM(mrr_inicio), 1) AS grr_pct
+FROM pares
+WHERE mes <= (SELECT MAX(mes) FROM mensal)
+GROUP BY mes
+ORDER BY mes DESC;
+```
+
+| mes | clientes_12m_antes | mrr_12m_antes | mrr_hoje | nrr_pct | grr_pct |
+| --- | --- | --- | --- | --- | --- |
+| 2026-11 | 258 | 599.162,50 | 534.375,00 | 89,2 | 84,8 |
+| 2026-10 | 251 | 582.556,00 | 518.994,00 | 89,1 | 84,8 |
+| 2026-09 | 245 | 562.079,50 | 504.851,00 | 89,8 | 84,8 |
+| 2026-08 | 239 | 548.003,50 | 487.956,00 | 89,0 | 83,3 |
+| 2026-07 | 231 | 532.990,00 | 475.362,50 | 89,2 | 83,4 |
+| 2026-06 | 220 | 500.075,00 | 446.456,00 | 89,3 | 83,0 |
+| 2026-05 | 211 | 473.487,00 | 426.800,50 | 90,1 | 83,4 |
+| 2026-04 | 197 | 443.299,00 | 402.141,00 | 90,7 | 83,7 |
+| 2026-03 | 191 | 437.690,50 | 392.282,00 | 89,6 | 82,6 |
+| 2026-02 | 184 | 429.230,50 | 375.908,00 | 87,6 | 80,7 |
+| 2026-01 | 182 | 418.448,50 | 365.004,00 | 87,2 | 80,0 |
+| 2025-12 | 177 | 400.875,00 | 334.057,00 | 83,3 | 76,4 |
+| 2025-11 | 162 | 348.765,50 | 297.026,00 | 85,2 | 78,0 |
+| 2025-10 | 150 | 335.397,00 | 277.020,50 | 82,6 | 75,0 |
+| 2025-09 | 139 | 308.459,00 | 254.292,00 | 82,4 | 75,2 |
+
+18 linhas a mais.
+
+## 27. Quanto do MRR depende dos maiores clientes?
+
+[`27_concentracao_de_receita.sql`](consultas/27_concentracao_de_receita.sql)
+
+```sql
+-- Pergunta: quanto do MRR depende dos maiores clientes?
+-- Por que importa: se 10% dos clientes fazem metade da receita, perder um
+-- deles é um trimestre ruim. Define quem recebe atendimento dedicado.
+-- Técnica: NTILE(10) para decis, participação e participação acumulada
+-- com SUM(SUM()) OVER.
+WITH atual AS (
+    SELECT account_id, SUM(mrr) AS mrr
+    FROM subscriptions
+    WHERE status = 'ativa'
+    GROUP BY account_id
+),
+decis AS (
+    SELECT account_id, mrr, NTILE(10) OVER (ORDER BY mrr DESC, account_id) AS decil
+    FROM atual
+)
+SELECT
+    decil,
+    COUNT(*)                                                              AS clientes,
+    MIN(mrr)                                                              AS menor_mrr,
+    MAX(mrr)                                                              AS maior_mrr,
+    SUM(mrr)                                                              AS mrr,
+    ROUND(100 * SUM(mrr) / SUM(SUM(mrr)) OVER (), 1)                      AS participacao_pct,
+    ROUND(100 * SUM(SUM(mrr)) OVER (ORDER BY decil) / SUM(SUM(mrr)) OVER (), 1) AS acumulado_pct
+FROM decis
+GROUP BY decil
+ORDER BY decil;
+```
+
+| decil | clientes | menor_mrr | maior_mrr | mrr | participacao_pct | acumulado_pct |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 39 | 4.870,00 | 7.179,00 | 224.093,50 | 24,1 | 24,1 |
+| 2 | 39 | 3.862,00 | 4.870,00 | 172.320,00 | 18,5 | 42,7 |
+| 3 | 39 | 2.833,50 | 3.821,00 | 126.212,00 | 13,6 | 56,2 |
+| 4 | 39 | 2.239,00 | 2.766,50 | 97.527,00 | 10,5 | 66,7 |
+| 5 | 39 | 1.851,00 | 2.235,00 | 79.109,50 | 8,5 | 75,2 |
+| 6 | 39 | 1.585,00 | 1.851,00 | 67.322,00 | 7,2 | 82,5 |
+| 7 | 39 | 1.290,00 | 1.526,50 | 52.312,00 | 5,6 | 88,1 |
+| 8 | 39 | 1.161,00 | 1.290,00 | 48.226,50 | 5,2 | 93,3 |
+| 9 | 39 | 889,00 | 1.161,00 | 42.127,00 | 4,5 | 97,8 |
+| 10 | 39 | 416,50 | 885,50 | 20.079,50 | 2,2 | 100,0 |
