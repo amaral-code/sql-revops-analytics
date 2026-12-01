@@ -59,7 +59,7 @@ Works with any PostgreSQL 15 or newer. On Supabase, use the **Session pooler** c
 
 - **8 checks** in [`qualidade/`](qualidade) return the rows that break a cross-table rule (opportunity value equals its line items, no billing gaps, nothing after churn, one primary contact per account, every invoice reconciles with active subscriptions). All return zero rows on seed 42, and each is tested against a planted error.
 - **Cleaning:** the 8,400 dirty leads from project 01 load into a text-only `bruto` schema; the view [`bruto.leads_limpos`](esquema/04_leads_limpos.sql) normalizes emails, removes duplicates with `FIRST_VALUE`, standardizes phones in five formats with `regexp_replace` and flags what cannot be fixed. Against the answer key it finds all 2,960 issues with 100% precision and recall. The generator's dirt follows known patterns; real data would score lower, and the method is the same.
-- **Views:** [`05_views.sql`](esquema/05_views.sql) builds `vw_clientes`, `vw_oportunidades` (one boolean column per funnel stage) and `vw_mrr_mensal` for the project 10 dashboard.
+- **Views:** [`05_views.sql`](esquema/05_views.sql) builds `vw_clientes`, `vw_oportunidades` (one boolean column per funnel stage) and `vw_mrr_mensal` for the [project 10 dashboard](https://github.com/amaral-code/tableau-sales-funnel).
 
 ## Quality
 

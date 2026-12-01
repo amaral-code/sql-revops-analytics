@@ -110,7 +110,7 @@ A sujeira do gerador segue padrões conhecidos, por isso o acerto é total; em d
 
 ## Camada de views
 
-[`05_views.sql`](esquema/05_views.sql) cria `vw_clientes` (uma linha por cliente pagante, com plano, canal, vendedor e MRR), `vw_oportunidades` (uma linha por oportunidade, com uma coluna por etapa alcançada, no formato de gráfico de funil) e `vw_mrr_mensal`. É o que o dashboard do projeto 10 lê, e os testes conferem que as três batem com as consultas.
+[`05_views.sql`](esquema/05_views.sql) cria `vw_clientes` (uma linha por cliente pagante, com plano, canal, vendedor e MRR), `vw_oportunidades` (uma linha por oportunidade, com uma coluna por etapa alcançada, no formato de gráfico de funil) e `vw_mrr_mensal`. É o que o [dashboard do projeto 10](https://github.com/amaral-code/tableau-sales-funnel) lê, e os testes conferem que as três batem com as consultas.
 
 ## Como rodar
 
