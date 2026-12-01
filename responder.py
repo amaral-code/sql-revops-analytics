@@ -91,7 +91,8 @@ def main() -> None:
         partes = ["# Respostas\n\nGerado por `python responder.py --markdown` com os dados da "
                   "seed 42. Cada seção traz a pergunta, o SQL e o resultado.\n"]
         for r in resultados:
-            partes.append(f"\n## {r.arquivo.stem.replace('_', ' ', 1)}\n\n**{r.pergunta}**\n\n"
+            titulo = r.pergunta[:1].upper() + r.pergunta[1:]
+            partes.append(f"\n## {r.arquivo.name[:2]}. {titulo}\n\n"
                           f"[`{r.arquivo.name}`](consultas/{r.arquivo.name})\n\n"
                           f"```sql\n{r.sql.strip()}\n```\n\n{tabela_md(r)}")
         (RAIZ / "RESPOSTAS.md").write_text("".join(partes), encoding="utf-8", newline="\n")
