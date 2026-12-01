@@ -231,5 +231,30 @@ def test_limpeza_acerta_o_gabarito(cur):
 
 def test_telefones_limpos_tem_um_formato_so(cur):
     cur.execute("SELECT COUNT(*) FROM bruto.leads_limpos "
-                "WHERE telefone IS NULL OR telefone !~ '^\+55[0-9]{11}$'")
+                r"WHERE telefone IS NULL OR telefone !~ '^\+55[0-9]{11}$'")
     assert cur.fetchone()[0] == 0
+
+
+# ---------- camada de views ----------
+
+def test_vw_clientes_bate_com_as_assinaturas(cur, dados):
+    cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE ativo), SUM(mrr_atual) FROM vw_clientes")
+    clientes, ativos, mrr = cur.fetchone()
+    subs = dados["subscriptions"]
+    assert clientes == dados["invoices"]["account_id"].nunique()
+    assert ativos == subs.query("status == 'ativa'")["account_id"].nunique()
+    assert float(mrr) == pytest.approx(subs.query("status == 'ativa'")["mrr"].sum())
+
+
+def test_vw_oportunidades_reproduz_o_funil(cur, kpis):
+    cur.execute("SELECT COUNT(*) FILTER (WHERE chegou_qualificacao), COUNT(*) FILTER (WHERE chegou_descoberta), "
+                "COUNT(*) FILTER (WHERE chegou_proposta), COUNT(*) FILTER (WHERE chegou_negociacao), "
+                "COUNT(*) FILTER (WHERE ganhou) FROM vw_oportunidades")
+    assert list(cur.fetchone()) == kpis["funnel"].tolist()
+
+
+def test_vw_mrr_mensal_bate_com_a_consulta_10(cur):
+    cur.execute("SELECT mrr, clientes FROM vw_mrr_mensal ORDER BY mes DESC LIMIT 1")
+    mrr, clientes = cur.fetchone()
+    linha = consulta(cur, "10").iloc[0]
+    assert float(mrr) == linha["mrr"] and clientes == linha["clientes"]
