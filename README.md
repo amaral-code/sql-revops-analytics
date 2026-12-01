@@ -4,12 +4,15 @@
 
 # SQL RevOps Analytics
 
-25 perguntas de negócio de uma SaaS B2B respondidas em SQL, sobre os dados da NovaTech no PostgreSQL (Supabase). Cada consulta traz a pergunta, por que ela importa, a técnica usada e um teste que confere a resposta.
+27 perguntas de negócio de uma SaaS B2B respondidas em SQL, sobre os dados da NovaTech no PostgreSQL (Supabase). Cada consulta traz a pergunta, por que ela importa, a técnica usada e um teste que confere a resposta.
 
 ## Em resumo
 
-- **25 consultas** em cinco áreas: funil e vendas, receita, clientes, marketing e suporte.
-- **SQL de analista:** CTE, window functions (`LAG`, `LEAD`, `RANK`, `ROW_NUMBER`, `FIRST_VALUE`, médias móveis), `FILTER`, `GROUPING SETS`, `ROLLUP`, `LATERAL`, percentis e coortes.
+- **27 consultas** em cinco áreas: funil e vendas, receita, clientes, marketing e suporte.
+- **Qualidade de dados em SQL:** 8 checagens que cruzam tabelas (a fatura bate com o contrato, o funil não pula etapa), cada uma provada por um erro plantado.
+- **Limpeza de dados em SQL:** 8.400 leads sujos limpos por uma view, com precisão e recall medidos contra o gabarito.
+- **Camada de views** pronta para o dashboard: uma linha por cliente, por oportunidade e por mês.
+- **SQL de analista:** CTE, window functions (`LAG`, `LEAD`, `RANK`, `ROW_NUMBER`, `FIRST_VALUE`, médias móveis), `FILTER`, `GROUPING SETS`, `ROLLUP`, `LATERAL`, `NTILE`, percentis, coortes e `regexp_replace`.
 - **Respostas conferidas:** 8 resultados do SQL são recalculados em pandas e comparados por teste; o CI regera as respostas num PostgreSQL limpo e falha se divergirem.
 - **Banco que se defende:** 13 chaves primárias, 16 estrangeiras e 32 regras `CHECK`.
 - **Todas as respostas** estão em [RESPOSTAS.md](RESPOSTAS.md), com o SQL e o resultado.
@@ -25,6 +28,8 @@
 | Receita | MRR de R$ 928.579 em nov 2026: +3,5% no mês e +55,0% em um ano | [11](consultas/11_crescimento_mom_yoy.sql) |
 | Receita | Faturamento de 2026 até novembro: R$ 8,54 milhões, 54,5% acima do mesmo período de 2025 | [13](consultas/13_receita_acumulada_no_ano.sql) |
 | Receita | Os planos Enterprise e Pro somam 58,3% do MRR | [14](consultas/14_mix_de_produtos_no_mrr.sql) |
+| Retenção | NRR de 89,2% e GRR de 84,8%: a base de um ano atrás gera hoje 89,2% da receita de então, e o crescimento vem de clientes novos | [26](consultas/26_nrr_e_grr.sql) |
+| Receita | Os 10% maiores clientes fazem 24,1% do MRR; os 30% maiores, 56,2% | [27](consultas/27_concentracao_de_receita.sql) |
 | Clientes | Um cliente Enterprise vale R$ 220.794 em receita na vida; um Starter, R$ 59.117 | [17](consultas/17_ltv_por_plano.sql) |
 | Clientes | 20,3% dos clientes compram de novo, em mediana 196,5 dias depois da primeira venda | [20](consultas/20_expansao_da_base.sql) |
 | Cross-sell | 82,8% de quem tem Enterprise também tem Suporte Premium (lift 2,80) | [21](consultas/21_cross_sell_pares.sql) |
@@ -32,7 +37,7 @@
 | Suporte | Ticket urgente demora mais que o de baixa prioridade: mediana de 11,7 h contra 8,9 h | [24](consultas/24_sla_de_suporte.sql) |
 | Suporte | CSAT de quem cancelou: 3,19; de quem ficou: 3,61 | [25](consultas/25_satisfacao_e_churn.sql) |
 
-## As 25 perguntas
+## As 27 perguntas
 
 | # | Pergunta | Técnica principal |
 | --- | --- | --- |
@@ -61,6 +66,51 @@
 | [23](consultas/23_payback_por_canal.sql) | Em quantos meses cada canal se paga? | janela de 12 meses por cliente |
 | [24](consultas/24_sla_de_suporte.sql) | O suporte resolve mais rápido o que é urgente? | percentis sobre `INTERVAL` |
 | [25](consultas/25_satisfacao_e_churn.sql) | Que ticket deixa o cliente insatisfeito, e isso antecede o cancelamento? | `ROLLUP`, `FILTER` |
+| [26](consultas/26_nrr_e_grr.sql) | Quanto da receita de 12 meses atrás a base ainda gera? | autojunção com deslocamento, `LEAST` |
+| [27](consultas/27_concentracao_de_receita.sql) | Quanto do MRR depende dos maiores clientes? | `NTILE`, participação acumulada |
+
+## Qualidade de dados
+
+Restrições `CHECK` olham uma linha de cada vez. Regras que cruzam tabelas ficam em [`qualidade/`](qualidade): cada arquivo devolve as linhas que violam a regra, e o esperado é nenhuma.
+
+| Checagem | Regra |
+| --- | --- |
+| [01](qualidade/01_valor_da_oportunidade_bate_com_itens.sql) | valor da oportunidade = soma dos itens × 12 |
+| [02](qualidade/02_faturamento_sem_buracos.sql) | cliente ativo é faturado todo mês, sem pular |
+| [03](qualidade/03_nada_depois_do_cancelamento.sql) | nenhuma fatura, ticket ou avaliação depois do cancelamento |
+| [04](qualidade/04_conta_cancela_inteira.sql) | todas as assinaturas da conta terminam juntas |
+| [05](qualidade/05_funil_em_ordem.sql) | a oportunidade não pula etapa nem volta no tempo |
+| [06](qualidade/06_lead_e_conta_coerentes.sql) | lead convertido vira uma conta, na data da conversão |
+| [07](qualidade/07_um_contato_principal_por_conta.sql) | exatamente um contato principal por conta |
+| [08](qualidade/08_mrr_faturado_bate_com_assinaturas.sql) | cada fatura bate com as assinaturas vigentes |
+
+As 8 dão zero violações na seed 42. Para provar que não estão só quebradas, o teste planta um erro para cada uma, dentro de uma transação desfeita no fim, e exige que ela o encontre.
+
+## Limpeza de dados
+
+O gerador do projeto 01 cria uma cópia suja dos leads e um gabarito de cada erro injetado. Os 8.400 leads sujos entram no esquema `bruto`, só com colunas de texto, e a view [`bruto.leads_limpos`](esquema/04_leads_limpos.sql) faz a limpeza:
+
+- e-mail em minúsculas e sem espaços, que vira a chave de duplicidade;
+- duplicata removida com `FIRST_VALUE` por e-mail, mantendo o registro original;
+- telefone em cinco formatos convertido para `+55DDNNNNNNNNN` com `regexp_replace`;
+- espaços sobrando removidos; e-mail fora do formato, empresa em caixa única e setor vazio sinalizados.
+
+[`acerto_contra_gabarito.sql`](limpeza/acerto_contra_gabarito.sql) mede o resultado:
+
+| Problema | No gabarito | Precisão | Recall |
+| --- | --- | --- | --- |
+| registro duplicado | 400 | 100% | 100% |
+| telefone fora do padrão | 1.200 | 100% | 100% |
+| espaços sobrando | 400 | 100% | 100% |
+| e-mail inválido | 160 | 100% | 100% |
+| maiúsculas trocadas | 480 | 100% | 100% |
+| campo vazio | 320 | 100% | 100% |
+
+A sujeira do gerador segue padrões conhecidos, por isso o acerto é total; em dado real o número seria menor. O que se mostra aqui é o método: normalizar, deduplicar e medir contra um gabarito.
+
+## Camada de views
+
+[`05_views.sql`](esquema/05_views.sql) cria `vw_clientes` (uma linha por cliente pagante, com plano, canal, vendedor e MRR), `vw_oportunidades` (uma linha por oportunidade, com uma coluna por etapa alcançada, no formato de gráfico de funil) e `vw_mrr_mensal`. É o que o dashboard do projeto 10 lê, e os testes conferem que as três batem com as consultas.
 
 ## Como rodar
 
@@ -71,18 +121,18 @@ python -m venv .venv
 .venv\Scripts\activate          # Linux e macOS: source .venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env          # preencha com os dados do seu PostgreSQL
-python carregar.py              # cria o esquema e carrega 37.747 linhas
-python responder.py             # roda as 25 consultas
+python carregar.py              # cria os esquemas e carrega 37.747 linhas, mais 8.400 leads sujos
+python responder.py             # roda as 27 consultas
 python responder.py 08 18       # só algumas
 python responder.py --markdown  # regera RESPOSTAS.md
-pytest                          # 39 testes
+pytest                          # 66 testes
 ```
 
 Funciona com qualquer PostgreSQL 15 ou mais novo. No Supabase, use a conexão **Session pooler**. As tabelas ficam no esquema `novatech`, fora do `public`, e por isso não aparecem na API automática do Supabase.
 
 ## Qualidade
 
-- **39 testes:** as 25 consultas rodam; 8 respostas são recalculadas em pandas e comparadas; o banco recusa oportunidade fechada sem data, nota fora de 1 a 5, contato sem conta e fatura duplicada.
+- **66 testes:** as 27 consultas rodam; 10 respostas são recalculadas em pandas e comparadas; as 8 checagens de qualidade passam e acham o erro plantado; a limpeza bate com o gabarito; as views batem com as consultas; o banco recusa oportunidade fechada sem data, nota fora de 1 a 5, contato sem conta e fatura duplicada.
 - **CI:** cada push sobe um PostgreSQL 17 descartável, carrega a seed 42, roda os testes e regera o `RESPOSTAS.md`. Se o arquivo publicado divergir, o CI falha.
 - **Duas contas que se confirmam:** o MRR somado pelos movimentos (consulta 12) e pelas assinaturas ativas (consulta 14) dá o mesmo R$ 929.329.
 

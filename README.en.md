@@ -4,12 +4,15 @@
 
 # SQL RevOps Analytics
 
-25 business questions of a B2B SaaS answered in SQL, on NovaTech data in PostgreSQL (Supabase). Each query carries the question, why it matters, the technique used and a test that checks the answer. Queries, comments and answers are in Brazilian Portuguese.
+27 business questions of a B2B SaaS answered in SQL, on NovaTech data in PostgreSQL (Supabase). Each query carries the question, why it matters, the technique used and a test that checks the answer. Queries, comments and answers are in Brazilian Portuguese.
 
 ## At a glance
 
-- **25 queries** across five areas: funnel and sales, revenue, customers, marketing and support.
-- **Analyst-grade SQL:** CTEs, window functions (`LAG`, `LEAD`, `RANK`, `ROW_NUMBER`, `FIRST_VALUE`, moving averages), `FILTER`, `GROUPING SETS`, `ROLLUP`, `LATERAL`, percentiles and cohorts.
+- **27 queries** across five areas: funnel and sales, revenue, customers, marketing and support.
+- **Data quality in SQL:** 8 cross-table checks (invoices match contracts, the funnel never skips a stage), each proven by a planted error.
+- **Data cleaning in SQL:** 8,400 dirty leads cleaned by a view, with precision and recall measured against an answer key.
+- **A view layer** ready for the dashboard: one row per customer, per opportunity and per month.
+- **Analyst-grade SQL:** CTEs, window functions (`LAG`, `LEAD`, `RANK`, `ROW_NUMBER`, `FIRST_VALUE`, moving averages), `FILTER`, `GROUPING SETS`, `ROLLUP`, `LATERAL`, `NTILE`, percentiles, cohorts and `regexp_replace`.
 - **Checked answers:** 8 SQL results are recomputed in pandas and compared by tests; CI regenerates the answers on a clean PostgreSQL and fails if they differ.
 - **A database that defends itself:** 13 primary keys, 16 foreign keys and 32 `CHECK` rules.
 - **Every answer** is in [RESPOSTAS.md](RESPOSTAS.md), with the SQL and the result.
@@ -25,6 +28,8 @@
 | Revenue | MRR of R$ 928,579 in Nov 2026: +3.5% month over month, +55.0% year over year | [11](consultas/11_crescimento_mom_yoy.sql) |
 | Revenue | 2026 revenue through November: R$ 8.54 million, 54.5% above the same period of 2025 | [13](consultas/13_receita_acumulada_no_ano.sql) |
 | Revenue | Enterprise and Pro plans are 58.3% of MRR | [14](consultas/14_mix_de_produtos_no_mrr.sql) |
+| Retention | NRR of 89.2% and GRR of 84.8%: last year's base brings 89.2% of its revenue today, so growth comes from new customers | [26](consultas/26_nrr_e_grr.sql) |
+| Revenue | The top 10% of customers make 24.1% of MRR; the top 30%, 56.2% | [27](consultas/27_concentracao_de_receita.sql) |
 | Customers | An Enterprise customer is worth R$ 220,794 in lifetime revenue; a Starter, R$ 59,117 | [17](consultas/17_ltv_por_plano.sql) |
 | Customers | 20.3% of customers buy again, a median of 196.5 days after the first sale | [20](consultas/20_expansao_da_base.sql) |
 | Cross-sell | 82.8% of Enterprise customers also have Premium Support (lift 2.80) | [21](consultas/21_cross_sell_pares.sql) |
@@ -42,17 +47,23 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env          # fill in your PostgreSQL connection
 python carregar.py              # creates the schema and loads 37,747 rows
-python responder.py             # runs the 25 queries
+python responder.py             # runs the 27 queries
 python responder.py 08 18       # just some
 python responder.py --markdown  # regenerates RESPOSTAS.md
-pytest                          # 39 tests
+pytest                          # 66 tests
 ```
 
 Works with any PostgreSQL 15 or newer. On Supabase, use the **Session pooler** connection. Tables live in the `novatech` schema, outside `public`, so they stay out of Supabase's automatic API.
 
+## Data quality and cleaning
+
+- **8 checks** in [`qualidade/`](qualidade) return the rows that break a cross-table rule (opportunity value equals its line items, no billing gaps, nothing after churn, one primary contact per account, every invoice reconciles with active subscriptions). All return zero rows on seed 42, and each is tested against a planted error.
+- **Cleaning:** the 8,400 dirty leads from project 01 load into a text-only `bruto` schema; the view [`bruto.leads_limpos`](esquema/04_leads_limpos.sql) normalizes emails, removes duplicates with `FIRST_VALUE`, standardizes phones in five formats with `regexp_replace` and flags what cannot be fixed. Against the answer key it finds all 2,960 issues with 100% precision and recall. The generator's dirt follows known patterns; real data would score lower, and the method is the same.
+- **Views:** [`05_views.sql`](esquema/05_views.sql) builds `vw_clientes`, `vw_oportunidades` (one boolean column per funnel stage) and `vw_mrr_mensal` for the project 10 dashboard.
+
 ## Quality
 
-- **39 tests:** all 25 queries run; 8 answers are recomputed in pandas and compared; the database rejects a closed deal with no close date, a rating outside 1 to 5, a contact with no account and a duplicate monthly invoice.
+- **66 tests:** all 27 queries run; 10 answers are recomputed in pandas and compared; quality checks, cleaning and views are verified; the database rejects a closed deal with no close date, a rating outside 1 to 5, a contact with no account and a duplicate monthly invoice.
 - **CI:** every push starts a throwaway PostgreSQL 17, loads seed 42, runs the tests and regenerates `RESPOSTAS.md`. If the published file differs, CI fails.
 - **Two calculations that agree:** MRR summed from movements (query 12) and from active subscriptions (query 14) give the same R$ 929,329.
 
