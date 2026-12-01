@@ -1,0 +1,4 @@
+# dados do projeto 01, versão fixada: o banco é o mesmo em qualquer máquina
+novatech @ git+https://github.com/amaral-code/novatech-data-generator@v1.1.0
+psycopg[binary]==3.3.9
+pytest==9.2.0
