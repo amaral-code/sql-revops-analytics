@@ -12,6 +12,7 @@ import io
 import time
 
 from novatech.config import Config
+from novatech.dirty import dirty
 from novatech.generate import generate
 
 from banco import RAIZ, conectar
@@ -32,14 +33,19 @@ def copiar(cur, tabela: str, df) -> None:
 
 
 def carregar(leads: int = 8000, seed: int = 42) -> dict[str, int]:
-    dados = generate(Config(leads=leads, seed=seed))
+    cfg = Config(leads=leads, seed=seed)
+    dados = generate(cfg)
+    # a mesma cópia suja e o mesmo gabarito que o projeto 01 grava em data/raw
+    sujos, gabarito = dirty(cfg, dados)
     with conectar() as con, con.cursor() as cur:
         for arquivo in sorted((RAIZ / "esquema").glob("*.sql")):
             cur.execute(arquivo.read_text(encoding="utf-8"))
         for tabela in ORDEM:
             copiar(cur, tabela, dados[tabela])
+        copiar(cur, "bruto.leads", sujos["leads"])
+        copiar(cur, "bruto.gabarito", gabarito[gabarito["table"] == "leads"])
         cur.execute("ANALYZE")  # estatísticas frescas para o planejador de consultas
-    return {t: len(dados[t]) for t in ORDEM}
+    return {t: len(dados[t]) for t in ORDEM} | {"bruto.leads": len(sujos["leads"])}
 
 
 def main() -> None:
