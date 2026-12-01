@@ -60,8 +60,8 @@ def test_toda_consulta_roda_e_responde(cur, arquivo):
     assert r.pergunta.endswith("?"), "cabeçalho sem a pergunta de negócio"
 
 
-def test_sao_25_perguntas():
-    assert len(list(PASTA.glob("*.sql"))) == 25
+def test_sao_27_perguntas():
+    assert len(list(PASTA.glob("*.sql"))) == 27
 
 
 def test_funil_bate_com_o_gerador(cur, kpis):
@@ -135,3 +135,25 @@ def test_banco_recusa_dado_impossivel(cur, sql, erro):
     with pytest.raises(erro):
         cur.execute(sql)
     cur.connection.rollback()
+
+
+def test_nrr_e_grr_batem_com_pandas(cur, dados):
+    inv = dados["invoices"].assign(mes=lambda d: d["invoice_date"].dt.to_period("M"))
+    mrr = inv.groupby(["account_id", "mes"])["amount"].sum()
+    fim = inv["mes"].max()
+    inicio = mrr.xs(fim - 12, level="mes")
+    hoje = mrr.xs(fim, level="mes").reindex(inicio.index, fill_value=0)
+    linha = consulta(cur, "26").iloc[0]
+    assert linha["mes"] == str(fim)
+    assert linha["nrr_pct"] == pytest.approx(round(100 * hoje.sum() / inicio.sum(), 1))
+    assert linha["grr_pct"] == pytest.approx(round(100 * hoje.clip(upper=inicio).sum() / inicio.sum(), 1))
+    assert (consulta(cur, "26")["grr_pct"] <= consulta(cur, "26")["nrr_pct"]).all()
+
+
+def test_decis_cobrem_todos_os_clientes_ativos(cur, dados):
+    df = consulta(cur, "27")
+    ativos = dados["subscriptions"].query("status == 'ativa'")
+    assert df["clientes"].sum() == ativos["account_id"].nunique()
+    assert df["mrr"].sum() == pytest.approx(ativos["mrr"].sum())
+    assert df["acumulado_pct"].iloc[-1] == 100
+    assert df["participacao_pct"].is_monotonic_decreasing
