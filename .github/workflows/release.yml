@@ -1,0 +1,51 @@
+name: Release
+
+# CD: cada tag vX.Y.Z roda os testes de novo, gera os entregáveis e publica a release sozinha.
+# Entregável: as consultas, o esquema e as respostas, depois de rodar tudo num PostgreSQL 17 descartável.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # mesmo PostgreSQL descartável do CI: a release só sai se as consultas rodarem
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: novatech
+          POSTGRES_PASSWORD: novatech
+          POSTGRES_DB: novatech
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: novatech
+      PGPASSWORD: novatech
+      PGDATABASE: novatech
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python responder.py --markdown && git diff --exit-code RESPOSTAS.md
+      - run: zip -qr sql-revops.zip esquema consultas qualidade limpeza RESPOSTAS.md
+      # cria a release da tag com as notas dos commits; se ela já existe, só troca os arquivos
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" sql-revops.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" sql-revops.zip --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi

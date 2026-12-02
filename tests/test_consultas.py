@@ -12,13 +12,13 @@ from decimal import Decimal
 import pandas as pd
 import psycopg
 import pytest
-
-from banco import RAIZ, conectar
-from carregar import carregar
 from novatech import report
 from novatech.config import Config
 from novatech.dirty import dirty
 from novatech.generate import generate
+
+from banco import RAIZ, conectar
+from carregar import carregar
 from responder import PASTA, rodar, selecionar
 
 CFG = Config(leads=8000, seed=42)

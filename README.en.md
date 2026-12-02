@@ -1,6 +1,6 @@
 [Português](README.md)
 
-[![CI](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml)
+[![CI](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml) [![Release](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/release.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/release.yml) [![Versão](https://img.shields.io/github/v/release/amaral-code/sql-revops-analytics)](https://github.com/amaral-code/sql-revops-analytics/releases)
 
 # SQL RevOps Analytics
 

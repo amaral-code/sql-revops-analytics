@@ -1,6 +1,6 @@
 [English](README.en.md)
 
-[![CI](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml)
+[![CI](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/ci.yml) [![Release](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/release.yml/badge.svg)](https://github.com/amaral-code/sql-revops-analytics/actions/workflows/release.yml) [![Versão](https://img.shields.io/github/v/release/amaral-code/sql-revops-analytics)](https://github.com/amaral-code/sql-revops-analytics/releases)
 
 # SQL RevOps Analytics
 
@@ -174,3 +174,14 @@ O PostgreSQL indexa sozinho a chave primária, mas não a estrangeira. Com 7 ín
 ## Tecnologias
 
 SQL (PostgreSQL 17, Supabase), Python 3.11, psycopg 3, pandas, pytest, GitHub Actions.
+
+## CI/CD
+
+| Workflow | Quando | O que faz |
+| --- | --- | --- |
+| CI (`ci.yml`) | push e pull request | lint com ruff; testes contra um PostgreSQL 17 descartável e as respostas iguais às publicadas |
+| Release (`release.yml`) | tag `v*` | roda os testes de novo, gera as consultas, o esquema e as respostas e publica a release sozinho |
+| Dependabot | todo mês | pull request para atualizar actions e dependências; o CI decide se entra |
+
+Nova versão: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
