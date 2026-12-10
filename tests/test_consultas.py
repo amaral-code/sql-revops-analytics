@@ -258,3 +258,44 @@ def test_vw_mrr_mensal_bate_com_a_consulta_10(cur):
     mrr, clientes = cur.fetchone()
     linha = consulta(cur, "10").iloc[0]
     assert float(mrr) == linha["mrr"] and clientes == linha["clientes"]
+
+
+# ---------- limpeza contra sujeira que o gerador não produz ----------
+# O acerto de 100% do gabarito mede a sujeira que o gerador sabe fazer. Formulário de verdade traz outras:
+# tab e quebra de linha de copiar e colar, espaço não separável (U+00A0), telefone fixo, setor em branco.
+# Cada caso copia um lead limpo, suja um campo e diz o que a limpeza tem de devolver.
+
+SUJEIRA_NOVA = {
+    # nome: (coluna, como sujar, coluna da view, o que se espera, é duplicata do original?)
+    "e-mail com tab no fim": ("email", lambda v: v + "\t", "duplicado_de", "original", True),
+    "e-mail com quebra de linha no fim": ("email", lambda v: v + "\r\n", "duplicado_de", "original", True),
+    "e-mail com espaço não separável": ("email", lambda v: " " + v, "duplicado_de", "original", True),
+    "telefone fixo": ("phone", lambda v: "(11) 3456-7890", "telefone", "+551134567890", False),
+    "empresa com espaço não separável": ("company", lambda v: "Acme  Ltda", "empresa", "Acme Ltda", False),
+    "setor em branco": ("industry", lambda v: "", "setor_faltando", True, False),
+    "setor só com espaços": ("industry", lambda v: "   ", "setor_faltando", True, False),
+}
+
+
+def sujar(cur, nome: str):
+    coluna, mudar, saida, esperado, duplicata = SUJEIRA_NOVA[nome]
+    cur.execute("SELECT * FROM bruto.leads WHERE email IS NOT NULL AND phone IS NOT NULL ORDER BY lead_id LIMIT 1")
+    nomes = [d.name for d in cur.description]
+    linha = dict(zip(nomes, cur.fetchone(), strict=True))
+    original = linha["lead_id"]
+    linha |= {"lead_id": "LEAD-Z00001", coluna: mudar(linha[coluna])}
+    if not duplicata:
+        linha["email"] = "sujeira.nova@exemplo.com.br"
+    cur.execute(f"INSERT INTO bruto.leads ({', '.join(nomes)}) VALUES ({', '.join(['%s'] * len(nomes))})", list(linha.values()))
+    cur.execute(f"SELECT {saida} FROM bruto.leads_limpos WHERE lead_id = 'LEAD-Z00001'")
+    return cur.fetchone()[0], (original if esperado == "original" else esperado)
+
+
+@pytest.mark.xfail(strict=True, reason="btrim só corta espaço comum, telefone fixo é descartado e setor em branco não é vazio")
+@pytest.mark.parametrize("nome", SUJEIRA_NOVA)
+def test_limpeza_aguenta_sujeira_que_o_gerador_nao_faz(cur, nome):
+    try:
+        obtido, esperado = sujar(cur, nome)
+        assert obtido == esperado
+    finally:
+        cur.connection.rollback()

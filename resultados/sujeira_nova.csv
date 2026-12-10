@@ -1,0 +1,8 @@
+caso,esperado,obtido,acertou
+e-mail com tab no fim,LEA-000001,,False
+e-mail com quebra de linha no fim,LEA-000001,,False
+e-mail com espaço não separável,LEA-000001,,False
+telefone fixo,+551134567890,,False
+empresa com espaço não separável,Acme Ltda,Acme  Ltda,False
+setor em branco,True,False,False
+setor só com espaços,True,False,False
