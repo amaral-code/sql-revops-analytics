@@ -6,6 +6,10 @@
 
 27 business questions of a B2B SaaS answered in SQL, on NovaTech data in PostgreSQL (Supabase). Each query carries the question, why it matters, the technique used and a test that checks the answer. Queries, comments and answers are in Brazilian Portuguese.
 
+## One-minute pitch
+
+27 recurring B2B SaaS questions answered in plain SQL on PostgreSQL, with a self-defending schema, 8 cross-table quality checks each proven by a planted error, a cleaning view measured against an answer key, and views as the contract with the dashboard. **What went wrong:** the cleaning that scored 100% on the generator's answer key scored **0 of 7** on real-form dirt the generator never produces (tab, line break and non-breaking space in e-mails, landline phones, blank industry); a duplicate with a trailing tab passed as a new lead. Fixed: 7 of 7, answer key still 100%. Also measured: no errors across 11 seeds, and linear growth with 10x more data (slowest query 1.1 s). "MRR" now has two named definitions, billed and contracted, which differ by at most 1.06%. Decisions and alternatives in `docs/decisoes.md`, incident steps in `docs/runbook.md`. 73 tests.
+
 ## At a glance
 
 - **27 queries** across five areas: funnel and sales, revenue, customers, marketing and support.
@@ -66,7 +70,7 @@ python carregar.py              # creates the schema and loads 37,747 rows
 python responder.py             # runs the 27 queries
 python responder.py 08 18       # just some
 python responder.py --markdown  # regenerates RESPOSTAS.md
-pytest                          # 66 tests
+pytest                          # 73 tests
 ```
 
 Works with any PostgreSQL 15 or newer. On Supabase, use the **Session pooler** connection. Tables live in the `novatech` schema, outside `public`, so they stay out of Supabase's automatic API.
@@ -79,7 +83,7 @@ Works with any PostgreSQL 15 or newer. On Supabase, use the **Session pooler** c
 
 ## Quality
 
-- **66 tests:** all 27 queries run; 10 answers are recomputed in pandas and compared; quality checks, cleaning and views are verified; the database rejects a closed deal with no close date, a rating outside 1 to 5, a contact with no account and a duplicate monthly invoice.
+- **73 tests:** all 27 queries run; 10 answers are recomputed in pandas and compared; quality checks, cleaning and views are verified; the database rejects a closed deal with no close date, a rating outside 1 to 5, a contact with no account and a duplicate monthly invoice.
 - **CI:** every push starts a throwaway PostgreSQL 17, loads seed 42, runs the tests and regenerates `RESPOSTAS.md`. If the published file differs, CI fails.
 - **Two calculations that agree:** MRR summed from movements (query 12) and from active subscriptions (query 14) give the same R$ 929,329.
 
