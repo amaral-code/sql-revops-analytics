@@ -230,8 +230,9 @@ def test_limpeza_acerta_o_gabarito(cur):
 
 
 def test_telefones_limpos_tem_um_formato_so(cur):
+    # +55, DDD e 9 dígitos (celular) ou 8 (fixo)
     cur.execute("SELECT COUNT(*) FROM bruto.leads_limpos "
-                r"WHERE telefone IS NULL OR telefone !~ '^\+55[0-9]{11}$'")
+                r"WHERE telefone IS NULL OR telefone !~ '^\+55[0-9]{10,11}$'")
     assert cur.fetchone()[0] == 0
 
 
@@ -291,7 +292,6 @@ def sujar(cur, nome: str):
     return cur.fetchone()[0], (original if esperado == "original" else esperado)
 
 
-@pytest.mark.xfail(strict=True, reason="btrim só corta espaço comum, telefone fixo é descartado e setor em branco não é vazio")
 @pytest.mark.parametrize("nome", SUJEIRA_NOVA)
 def test_limpeza_aguenta_sujeira_que_o_gerador_nao_faz(cur, nome):
     try:
